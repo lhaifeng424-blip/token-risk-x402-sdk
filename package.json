@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "MCP server and client examples for the Dadong multi-chain token security x402 API",
   "scripts": {
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs && node test/mcp-stdin-eof.mjs"
   },
   "keywords": [
     "x402",

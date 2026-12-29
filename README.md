@@ -162,7 +162,7 @@ Shared logic lives in `src/client.js`.
 ## Tests
 
 ```bash
-npm test                      # live checks: /health, /sample, 402 challenges, MCP stdio protocol
+npm test                      # live checks: /health, /sample, 402 challenges, MCP stdio protocol, piped stdin EOF
 X402_TEST_SIGNING=1 npm test  # additionally signs with a throwaway zero-balance key; server rejects with insufficient balance, nothing is charged
 ```
 
