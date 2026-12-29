@@ -1,0 +1,45 @@
+{
+  "sample": true,
+  "preset": "brett",
+  "available_presets": [
+    "brett",
+    "weth",
+    "bonk"
+  ],
+  "note": "Free live preview. For arbitrary tokens use /v1/token/verdict ($0.01 USDC) or /v1/token/quick ($0.005 USDC) via x402.",
+  "data": {
+    "chain": "base",
+    "address": "0x532f27101965dd16442e59d40670faf5ebb142e4",
+    "verdict": "SAFE",
+    "risk_score": 0,
+    "flags": [],
+    "summary": "BRETT (base) passed multi-source security checks with low risk (risk_score=0) and no critical contract traps.",
+    "metrics": {
+      "name": "Brett",
+      "symbol": "BRETT",
+      "buy_tax_pct": 0,
+      "sell_tax_pct": 0,
+      "liquidity_usd": null,
+      "volume_24h_usd": null,
+      "fdv_usd": null,
+      "price_usd": null,
+      "pair_age_hours": null,
+      "top10_holder_pct": null,
+      "is_open_source": true,
+      "is_honeypot": false,
+      "mintable": null,
+      "freeze_authority": null
+    },
+    "sources": {
+      "checked": [
+        "honeypot.is",
+        "goplus"
+      ],
+      "failed": [
+        "dexscreener"
+      ],
+      "latency_ms": 217
+    },
+    "checked_at_utc": "2026-12-29T09:29:49.674Z"
+  }
+}

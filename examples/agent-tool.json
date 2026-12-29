@@ -1,0 +1,201 @@
+{
+  "$comment": "Agent tool definitions for the Dadong Token Risk x402 API. Paid tools require an x402-capable HTTP client holding Base USDC; without payment the API answers HTTP 402 with the payment requirements.",
+  "service": {
+    "name": "Dadong Token Risk x402 API",
+    "base_url": "https://dadong-token-risk-x402.clean-joggers.workers.dev",
+    "openapi": "https://dadong-token-risk-x402.clean-joggers.workers.dev/openapi.json",
+    "x402_manifest": "https://dadong-token-risk-x402.clean-joggers.workers.dev/.well-known/x402",
+    "free_sample": "https://dadong-token-risk-x402.clean-joggers.workers.dev/sample",
+    "payment": {
+      "protocol": "x402",
+      "versions": [
+        2,
+        1
+      ],
+      "network": "eip155:8453",
+      "asset": "USDC 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "payTo": "0xd79d554bf7D6daB54BB1ab0F6C4bC76E98E1da47"
+    }
+  },
+  "openai_function_tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "token_risk_sample",
+        "description": "Free live token security verdict for a preset token. Use to inspect the response schema.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": [
+                "brett",
+                "weth",
+                "bonk"
+              ]
+            }
+          }
+        },
+        "x-http": {
+          "method": "GET",
+          "path": "/sample",
+          "price_usd": 0
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "token_risk_quick",
+        "description": "Fast pre-trade safety gate for one token: allow_trade, verdict, risk_score, flags, buy/sell tax, liquidity. Costs $0.005 USDC via x402.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "chain": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "address": {
+              "type": "string",
+              "description": "Token contract or Solana mint address"
+            }
+          },
+          "required": [
+            "chain",
+            "address"
+          ]
+        },
+        "x-http": {
+          "method": "GET",
+          "path": "/v1/token/quick",
+          "price_usd": 0.005,
+          "payment": "x402"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "token_risk_verdict",
+        "description": "Full token security verdict before a swap or snipe: SAFE / CAUTION / HIGH_RISK / SCAM_OR_HONEYPOT, 0-100 risk_score, flags, taxes, liquidity, holder concentration, mint/freeze authority. Costs $0.01 USDC via x402.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "chain": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "address": {
+              "type": "string",
+              "description": "Token contract or Solana mint address"
+            }
+          },
+          "required": [
+            "chain",
+            "address"
+          ]
+        },
+        "x-http": {
+          "method": "GET",
+          "path": "/v1/token/verdict",
+          "price_usd": 0.01,
+          "payment": "x402"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "token_risk_batch",
+        "description": "Batch security audit for 1 to 5 tokens on the same chain. Costs $0.03 USDC via x402.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "chain": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "addresses": {
+              "type": "string",
+              "description": "Comma-separated list of 1 to 5 token addresses"
+            }
+          },
+          "required": [
+            "chain",
+            "addresses"
+          ]
+        },
+        "x-http": {
+          "method": "GET",
+          "path": "/v1/token/batch",
+          "price_usd": 0.03,
+          "payment": "x402"
+        }
+      }
+    }
+  ],
+  "mcp": {
+    "note": "Easiest integration: run the bundled stdio MCP server, which handles x402 payment when EVM_PRIVATE_KEY is set.",
+    "claude_desktop_or_cursor_config": {
+      "mcpServers": {
+        "dadong-token-risk": {
+          "command": "node",
+          "args": [
+            "/absolute/path/to/token-risk-x402-sdk/mcp-server/index.js"
+          ],
+          "env": {
+            "EVM_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
+          }
+        }
+      }
+    }
+  },
+  "openclaw": {
+    "note": "OpenClaw can load MCP servers; point it at the bundled stdio server. Adjust the config key names to your OpenClaw version's MCP settings.",
+    "mcpServers": {
+      "dadong-token-risk": {
+        "command": "node",
+        "args": [
+          "/absolute/path/to/token-risk-x402-sdk/mcp-server/index.js"
+        ],
+        "env": {
+          "EVM_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
+        }
+      }
+    }
+  },
+  "elizaos": {
+    "note": "ElizaOS agents that support MCP can add the stdio server below. Otherwise wrap examples/node-client.mjs logic in a custom action whose handler calls callPaid('verdict', { chain, address }).",
+    "mcp_server": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/token-risk-x402-sdk/mcp-server/index.js"
+      ],
+      "env": {
+        "EVM_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
+      }
+    }
+  },
+  "langchain": {
+    "note": "See examples/langchain-tool.mjs for runnable LangChain.js StructuredTool definitions built on src/client.js."
+  }
+}
