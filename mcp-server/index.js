@@ -142,22 +142,60 @@ async function handle(msg) {
   }
 }
 
+const inFlight = new Set();
+
+function track(promise) {
+  inFlight.add(promise);
+  promise.finally(() => inFlight.delete(promise));
+}
+
+function dispatch(msg) {
+  if (Array.isArray(msg)) msg.forEach((m) => track(handle(m)));
+  else track(handle(msg));
+}
+
+function processLine(line) {
+  const trimmed = line.trim();
+  if (!trimmed) return;
+  let msg;
+  try { msg = JSON.parse(trimmed); } catch {
+    send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+    return;
+  }
+  dispatch(msg);
+}
+
 let buffer = "";
+function drainBuffer({ flushRemainder = false } = {}) {
+  let idx;
+  while ((idx = buffer.indexOf("\n")) >= 0) {
+    const line = buffer.slice(0, idx);
+    buffer = buffer.slice(idx + 1);
+    processLine(line);
+  }
+  if (flushRemainder && buffer.trim()) {
+    const leftover = buffer;
+    buffer = "";
+    processLine(leftover);
+  }
+}
+
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
   buffer += chunk;
-  let idx;
-  while ((idx = buffer.indexOf("\n")) >= 0) {
-    const line = buffer.slice(0, idx).trim();
-    buffer = buffer.slice(idx + 1);
-    if (!line) continue;
-    let msg;
-    try { msg = JSON.parse(line); } catch {
-      send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
-      continue;
-    }
-    if (Array.isArray(msg)) msg.forEach((m) => handle(m));
-    else handle(msg);
-  }
+  drainBuffer();
 });
-process.stdin.on("end", () => process.exit(0));
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  drainBuffer({ flushRemainder: true });
+  while (inFlight.size > 0) {
+    await Promise.allSettled([...inFlight]);
+  }
+  process.stdout.write("", () => process.exit(0));
+}
+
+process.stdin.on("end", shutdown);
+process.stdin.on("close", shutdown);
