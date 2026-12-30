@@ -1,11 +1,17 @@
 # Dadong Token Risk x402 — Integration Kit
 
-MCP server and copy-paste clients for the **Dadong Token Risk x402 API**: multi-chain token security and honeypot risk scoring for AI trading agents and DeFi bots. It aggregates GoPlus, Honeypot.is, RugCheck and DexScreener in real time. No API keys and no subscriptions: you pay per call in **USDC on Base** via [x402](https://www.x402.org/).
+[![Glama MCP](https://glama.ai/mcp/servers/lhaifeng424-blip/token-risk-x402-sdk/badge)](https://glama.ai/mcp/servers/lhaifeng424-blip/token-risk-x402-sdk)
+
+MCP server and copy-paste clients for the **Dadong Token Risk x402 API** (**v1.1.1**): multi-chain token security and honeypot risk scoring for AI trading agents and DeFi bots. It aggregates GoPlus, Honeypot.is, RugCheck and DexScreener in real time. No API keys and no subscriptions: you pay per call in **USDC on Base** via [x402](https://www.x402.org/).
+
+The live API is **fail-closed**. `verdict` is one of `SAFE`, `CAUTION`, `HIGH_RISK`, `SCAM_OR_HONEYPOT`, `UNKNOWN`. When the address is not a confirmed token, or the required contract-security audit is unavailable (GoPlus on EVM; GoPlus or RugCheck on Solana), the API returns `UNKNOWN` with `risk_score: null` and **`allow_trade: false`**. Treat `UNKNOWN` as do-not-trade.
 
 - **Base URL:** https://dadong-token-risk-x402.clean-joggers.workers.dev
-- **OpenAPI 3.1:** https://dadong-token-risk-x402.clean-joggers.workers.dev/openapi.json
+- **API version:** v1.1.1
+- **OpenAPI 3.1:** https://dadong-token-risk-x402.clean-joggers.workers.dev/openapi.json (vendored copy: [`docs/openapi.json`](docs/openapi.json))
 - **x402 manifest:** https://dadong-token-risk-x402.clean-joggers.workers.dev/.well-known/x402
 - **Listed on x402scan:** https://www.x402scan.com/server/8d25fc9f-bc21-44f1-9cfe-4935fe49e411
+- **Glama MCP listing:** https://glama.ai/mcp/servers/lhaifeng424-blip/token-risk-x402-sdk
 - **GitHub Repository:** https://github.com/lhaifeng424-blip/token-risk-x402-sdk
 - **Supported chains:** `base`, `ethereum`, `bsc`, `arbitrum`, `solana`
 
@@ -24,7 +30,8 @@ Payment details returned in the HTTP 402 challenge: network `eip155:8453` (Base 
 
 ```bash
 curl -s "https://dadong-token-risk-x402.clean-joggers.workers.dev/sample"
-# presets: ?preset=brett (Base), ?preset=weth (Base), ?preset=bonk (Solana)
+# presets: ?preset=brett (Base), ?preset=weth (Base), ?preset=bonk (Solana),
+#          ?preset=nonexistent (fail-closed UNKNOWN / allow_trade: false)
 ```
 
 Live response captured from `/sample` (values change as upstream data changes; a metric is `null` when an upstream source did not return it):
@@ -68,7 +75,33 @@ Live response captured from `/sample` (values change as upstream data changes; a
 }
 ```
 
-`verdict` is one of `SAFE`, `CAUTION`, `HIGH_RISK`, `SCAM_OR_HONEYPOT`. `risk_score` ranges from 0 (lowest risk) to 100.
+`verdict` is one of `SAFE`, `CAUTION`, `HIGH_RISK`, `SCAM_OR_HONEYPOT`, `UNKNOWN`. `risk_score` ranges from 0 (lowest risk) to 100, or is `null` when `verdict` is `UNKNOWN`.
+
+### Fail-closed `UNKNOWN` (API v1.1.1)
+
+v1.1.1 fails closed. If no upstream confirms the address as a token, or the required contract-security audit cannot run, the API returns:
+
+- `verdict`: `UNKNOWN`
+- `risk_score`: `null`
+- `allow_trade`: `false`
+
+`allow_trade` is also `false` for `HIGH_RISK`, `SCAM_OR_HONEYPOT`, and blocking flags. Agents should refuse the trade whenever `allow_trade` is `false`. If a required security upstream is down, paid endpoints may answer HTTP 503 with fail-closed results (`allow_trade: false`) and do not settle payment.
+
+Inspect the fail-closed sample for free:
+
+```bash
+curl -s "https://dadong-token-risk-x402.clean-joggers.workers.dev/sample?preset=nonexistent"
+```
+
+```json
+{
+  "verdict": "UNKNOWN",
+  "risk_score": null,
+  "allow_trade": false,
+  "token_found": false,
+  "flags": ["TOKEN_NOT_FOUND_OR_NO_CONTRACT_DATA"]
+}
+```
 
 The paid `/v1/token/verdict` returns the same object as `data` above. `/v1/token/quick` returns a compact object:
 
@@ -168,7 +201,7 @@ X402_TEST_SIGNING=1 npm test  # additionally signs with a throwaway zero-balance
 
 ## Disclaimer
 
-Risk verdicts are informational signals aggregated from third-party security data. They are not financial advice and cannot guarantee that a token is safe.
+Risk verdicts are informational signals aggregated from third-party security data. They are not financial advice and cannot guarantee that a token is safe. A `SAFE` verdict is not a guarantee; `UNKNOWN` with `allow_trade: false` means the check could not be completed and the token should not be traded.
 
 ## License
 

@@ -1,0 +1,710 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Dadong Token Risk x402 API",
+    "version": "1.1.1",
+    "description": "Multi-chain token security and honeypot risk scoring API for AI trading agents and DeFi bots. Aggregates GoPlus Security, Honeypot.is, RugCheck, and DexScreener in real time. Pay-per-call via x402 with Base USDC (no API key or subscription required). Fail-closed: verdict is one of SAFE, CAUTION, HIGH_RISK, SCAM_OR_HONEYPOT, UNKNOWN. UNKNOWN (risk_score=null, allow_trade=false) means the address is not a confirmed token or the required contract-security audit (GoPlus on EVM; GoPlus or RugCheck on Solana) is unavailable."
+  },
+  "servers": [
+    {
+      "url": "https://dadong-token-risk-x402.clean-joggers.workers.dev"
+    }
+  ],
+  "x-x402": {
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0xd79d554bf7D6daB54BB1ab0F6C4bC76E98E1da47",
+    "facilitator": "https://facilitator.payai.network"
+  },
+  "paths": {
+    "/v1/token/verdict": {
+      "get": {
+        "operationId": "getTokenVerdict",
+        "summary": "Full multi-chain token security verdict ($0.01 USDC)",
+        "description": "When to call this endpoint: Call before executing a swap, sniper trade, or portfolio allocation on Base, Ethereum, BSC, Arbitrum, or Solana when you need the complete multi-source security report (honeypot check, buy/sell taxes, mint/freeze authority, top-10 holder concentration, liquidity, pair age, and a 0-100 risk score). Fail-closed: verdict is one of SAFE, CAUTION, HIGH_RISK, SCAM_OR_HONEYPOT, UNKNOWN. UNKNOWN (risk_score=null, allow_trade=false) means the address is not a confirmed token or the required contract-security audit (GoPlus on EVM; GoPlus or RugCheck on Solana) is unavailable.",
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.01"
+          }
+        },
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "query",
+            "required": true,
+            "description": "Target blockchain network",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "example": "base"
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "required": true,
+            "description": "Token contract address (EVM 0x...) or Solana SPL mint address",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0x532f27101965dd16442e59d40670faf5ebb142e4"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full token risk verdict JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "chain",
+                    "address",
+                    "verdict",
+                    "risk_score",
+                    "allow_trade",
+                    "flags"
+                  ],
+                  "properties": {
+                    "chain": {
+                      "type": "string",
+                      "enum": [
+                        "base",
+                        "ethereum",
+                        "bsc",
+                        "arbitrum",
+                        "solana"
+                      ]
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "SAFE",
+                        "CAUTION",
+                        "HIGH_RISK",
+                        "SCAM_OR_HONEYPOT",
+                        "UNKNOWN"
+                      ]
+                    },
+                    "risk_score": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "0 (lowest risk) to 100; null when verdict is UNKNOWN."
+                    },
+                    "allow_trade": {
+                      "type": "boolean",
+                      "description": "Always false for UNKNOWN, HIGH_RISK, SCAM_OR_HONEYPOT or blocking flags."
+                    },
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Includes TOKEN_NOT_FOUND_OR_NO_CONTRACT_DATA, SECURITY_SOURCE_UNAVAILABLE, INCOMPLETE_SECURITY_DATA, TAX_DATA_UNAVAILABLE, NO_LIQUIDITY_DATA, BLACKLIST_FUNCTION, SLIPPAGE_MODIFIABLE, HONEYPOT_SAME_CREATOR, LOW_LP_LOCK, HONEYPOT_IS_HIGH_RISK."
+                    },
+                    "checked_at_utc": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "token_found": {
+                      "type": "boolean"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "metrics": {
+                      "type": "object"
+                    },
+                    "sources": {
+                      "type": "object",
+                      "properties": {
+                        "checked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "failed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "'<source>:<reason>', e.g. goplus:code_4029, goplus:empty_result, dexscreener:no_pairs."
+                        },
+                        "market_data_found": {
+                          "type": "boolean"
+                        },
+                        "latency_ms": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "chain": "base",
+                  "address": "0x532f27101965dd16442e59d40670faf5ebb142e4",
+                  "verdict": "SAFE",
+                  "risk_score": 0,
+                  "allow_trade": true,
+                  "token_found": true,
+                  "flags": [],
+                  "summary": "BRETT (base) passed multi-source security checks with low risk (risk_score=0) and no critical contract traps.",
+                  "metrics": {
+                    "name": "Brett",
+                    "symbol": "BRETT",
+                    "buy_tax_pct": 0,
+                    "sell_tax_pct": 0,
+                    "liquidity_usd": 416070.82,
+                    "volume_24h_usd": 24052.9,
+                    "fdv_usd": 24377458,
+                    "price_usd": 0.00246,
+                    "pair_age_hours": 12000,
+                    "top10_holder_pct": 18.4,
+                    "is_open_source": true,
+                    "is_honeypot": false,
+                    "mintable": false,
+                    "freeze_authority": false
+                  },
+                  "sources": {
+                    "checked": [
+                      "goplus",
+                      "honeypot.is",
+                      "dexscreener"
+                    ],
+                    "failed": [],
+                    "market_data_found": true,
+                    "latency_ms": 420
+                  },
+                  "checked_at_utc": "2026-12-29T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid chain or token address"
+          },
+          "402": {
+            "description": "Payment Required (x402 Base USDC $0.01)"
+          },
+          "503": {
+            "description": "Required security upstream unavailable. For batch requests, an outage affecting any token fails the whole request. Payment is not settled; body contains the fail-closed results with allow_trade=false."
+          }
+        }
+      }
+    },
+    "/v1/token/quick": {
+      "get": {
+        "operationId": "getTokenQuickGate",
+        "summary": "Ultra-fast pre-trade safety gate ($0.005 USDC)",
+        "description": "When to call this endpoint: Call inside high-frequency trading bots or autonomous agents that only need a fast boolean allow_trade gate, risk_score, verdict, flags, buy/sell tax, and liquidity USD at half the cost of a full verdict. Fail-closed: verdict is one of SAFE, CAUTION, HIGH_RISK, SCAM_OR_HONEYPOT, UNKNOWN. UNKNOWN (risk_score=null, allow_trade=false) means the address is not a confirmed token or the required contract-security audit (GoPlus on EVM; GoPlus or RugCheck on Solana) is unavailable.",
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          }
+        },
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "query",
+            "required": true,
+            "description": "Target blockchain network",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "example": "base"
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "required": true,
+            "description": "Token contract address (EVM 0x...) or Solana SPL mint address",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0x532f27101965dd16442e59d40670faf5ebb142e4"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compact pre-trade safety gate JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "chain",
+                    "address",
+                    "verdict",
+                    "risk_score",
+                    "allow_trade",
+                    "flags"
+                  ],
+                  "properties": {
+                    "chain": {
+                      "type": "string",
+                      "enum": [
+                        "base",
+                        "ethereum",
+                        "bsc",
+                        "arbitrum",
+                        "solana"
+                      ]
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "SAFE",
+                        "CAUTION",
+                        "HIGH_RISK",
+                        "SCAM_OR_HONEYPOT",
+                        "UNKNOWN"
+                      ]
+                    },
+                    "risk_score": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "0 (lowest risk) to 100; null when verdict is UNKNOWN."
+                    },
+                    "allow_trade": {
+                      "type": "boolean",
+                      "description": "Always false for UNKNOWN, HIGH_RISK, SCAM_OR_HONEYPOT or blocking flags."
+                    },
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Includes TOKEN_NOT_FOUND_OR_NO_CONTRACT_DATA, SECURITY_SOURCE_UNAVAILABLE, INCOMPLETE_SECURITY_DATA, TAX_DATA_UNAVAILABLE, NO_LIQUIDITY_DATA, BLACKLIST_FUNCTION, SLIPPAGE_MODIFIABLE, HONEYPOT_SAME_CREATOR, LOW_LP_LOCK, HONEYPOT_IS_HIGH_RISK."
+                    },
+                    "checked_at_utc": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "chain": "base",
+                  "address": "0x532f27101965dd16442e59d40670faf5ebb142e4",
+                  "symbol": "BRETT",
+                  "verdict": "SAFE",
+                  "risk_score": 0,
+                  "allow_trade": true,
+                  "flags": [],
+                  "buy_tax_pct": 0,
+                  "sell_tax_pct": 0,
+                  "liquidity_usd": 416070.82,
+                  "checked_at_utc": "2026-12-29T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid chain or token address"
+          },
+          "402": {
+            "description": "Payment Required (x402 Base USDC $0.005)"
+          },
+          "503": {
+            "description": "Required security upstream unavailable. For batch requests, an outage affecting any token fails the whole request. Payment is not settled; body contains the fail-closed results with allow_trade=false."
+          }
+        }
+      }
+    },
+    "/v1/token/batch": {
+      "get": {
+        "operationId": "getTokenBatchVerdicts",
+        "summary": "Batch security audit for up to 5 tokens ($0.03 USDC)",
+        "description": "When to call this endpoint: Call when screening a watchlist, DEX screener feed, or wallet holdings of 2 to 5 tokens on the same chain in parallel (saves 40% versus 5 individual /v1/token/verdict calls). Fail-closed: verdict is one of SAFE, CAUTION, HIGH_RISK, SCAM_OR_HONEYPOT, UNKNOWN. UNKNOWN (risk_score=null, allow_trade=false) means the address is not a confirmed token or the required contract-security audit (GoPlus on EVM; GoPlus or RugCheck on Solana) is unavailable.",
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.03"
+          }
+        },
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "query",
+            "required": true,
+            "description": "Target blockchain network",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "base",
+                "ethereum",
+                "bsc",
+                "arbitrum",
+                "solana"
+              ]
+            },
+            "example": "base"
+          },
+          {
+            "name": "addresses",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated list of 1 to 5 token addresses",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0x4200000000000000000000000000000000000006,0x532f27101965dd16442e59d40670faf5ebb142e4"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of token security verdicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chain": {
+                      "type": "string",
+                      "enum": [
+                        "base",
+                        "ethereum",
+                        "bsc",
+                        "arbitrum",
+                        "solana"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "chain",
+                          "address",
+                          "verdict",
+                          "risk_score",
+                          "allow_trade",
+                          "flags"
+                        ],
+                        "properties": {
+                          "chain": {
+                            "type": "string",
+                            "enum": [
+                              "base",
+                              "ethereum",
+                              "bsc",
+                              "arbitrum",
+                              "solana"
+                            ]
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "verdict": {
+                            "type": "string",
+                            "enum": [
+                              "SAFE",
+                              "CAUTION",
+                              "HIGH_RISK",
+                              "SCAM_OR_HONEYPOT",
+                              "UNKNOWN"
+                            ]
+                          },
+                          "risk_score": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "0 (lowest risk) to 100; null when verdict is UNKNOWN."
+                          },
+                          "allow_trade": {
+                            "type": "boolean",
+                            "description": "Always false for UNKNOWN, HIGH_RISK, SCAM_OR_HONEYPOT or blocking flags."
+                          },
+                          "flags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Includes TOKEN_NOT_FOUND_OR_NO_CONTRACT_DATA, SECURITY_SOURCE_UNAVAILABLE, INCOMPLETE_SECURITY_DATA, TAX_DATA_UNAVAILABLE, NO_LIQUIDITY_DATA, BLACKLIST_FUNCTION, SLIPPAGE_MODIFIABLE, HONEYPOT_SAME_CREATOR, LOW_LP_LOCK, HONEYPOT_IS_HIGH_RISK."
+                          },
+                          "checked_at_utc": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "token_found": {
+                            "type": "boolean"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "metrics": {
+                            "type": "object"
+                          },
+                          "sources": {
+                            "type": "object",
+                            "properties": {
+                              "checked": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "failed": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "'<source>:<reason>', e.g. goplus:code_4029, goplus:empty_result, dexscreener:no_pairs."
+                              },
+                              "market_data_found": {
+                                "type": "boolean"
+                              },
+                              "latency_ms": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "checked_at_utc": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "chain": "base",
+                  "count": 2,
+                  "results": [
+                    {
+                      "chain": "base",
+                      "address": "0x532f27101965dd16442e59d40670faf5ebb142e4",
+                      "verdict": "SAFE",
+                      "risk_score": 0,
+                      "allow_trade": true,
+                      "token_found": true,
+                      "flags": [],
+                      "summary": "BRETT (base) passed multi-source security checks with low risk (risk_score=0) and no critical contract traps.",
+                      "metrics": {
+                        "name": "Brett",
+                        "symbol": "BRETT",
+                        "buy_tax_pct": 0,
+                        "sell_tax_pct": 0,
+                        "liquidity_usd": 416070.82,
+                        "volume_24h_usd": 24052.9,
+                        "fdv_usd": 24377458,
+                        "price_usd": 0.00246,
+                        "pair_age_hours": 12000,
+                        "top10_holder_pct": 18.4,
+                        "is_open_source": true,
+                        "is_honeypot": false,
+                        "mintable": false,
+                        "freeze_authority": false
+                      },
+                      "sources": {
+                        "checked": [
+                          "goplus",
+                          "honeypot.is",
+                          "dexscreener"
+                        ],
+                        "failed": [],
+                        "market_data_found": true,
+                        "latency_ms": 420
+                      },
+                      "checked_at_utc": "2026-12-29T00:00:00.000Z"
+                    }
+                  ],
+                  "checked_at_utc": "2026-12-29T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid chain or addresses parameter"
+          },
+          "402": {
+            "description": "Payment Required (x402 Base USDC $0.03)"
+          },
+          "503": {
+            "description": "Required security upstream unavailable. For batch requests, an outage affecting any token fails the whole request. Payment is not settled; body contains the fail-closed results with allow_trade=false."
+          }
+        }
+      }
+    },
+    "/sample": {
+      "get": {
+        "operationId": "getLiveSample",
+        "summary": "Free live token verdict sample ($0)",
+        "description": "When to call this endpoint: Call for free to inspect the live response schema and upstream data freshness before paying for custom token checks. Presets: brett, weth, bonk, nonexistent. Responses are cached for up to 60 seconds.",
+        "responses": {
+          "200": {
+            "description": "Live sample verdict JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sample": {
+                      "type": "boolean"
+                    },
+                    "preset": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "chain",
+                        "address",
+                        "verdict",
+                        "risk_score",
+                        "allow_trade",
+                        "flags"
+                      ],
+                      "properties": {
+                        "chain": {
+                          "type": "string",
+                          "enum": [
+                            "base",
+                            "ethereum",
+                            "bsc",
+                            "arbitrum",
+                            "solana"
+                          ]
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "SAFE",
+                            "CAUTION",
+                            "HIGH_RISK",
+                            "SCAM_OR_HONEYPOT",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "risk_score": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "0 (lowest risk) to 100; null when verdict is UNKNOWN."
+                        },
+                        "allow_trade": {
+                          "type": "boolean",
+                          "description": "Always false for UNKNOWN, HIGH_RISK, SCAM_OR_HONEYPOT or blocking flags."
+                        },
+                        "flags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Includes TOKEN_NOT_FOUND_OR_NO_CONTRACT_DATA, SECURITY_SOURCE_UNAVAILABLE, INCOMPLETE_SECURITY_DATA, TAX_DATA_UNAVAILABLE, NO_LIQUIDITY_DATA, BLACKLIST_FUNCTION, SLIPPAGE_MODIFIABLE, HONEYPOT_SAME_CREATOR, LOW_LP_LOCK, HONEYPOT_IS_HIGH_RISK."
+                        },
+                        "checked_at_utc": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "token_found": {
+                          "type": "boolean"
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "metrics": {
+                          "type": "object"
+                        },
+                        "sources": {
+                          "type": "object",
+                          "properties": {
+                            "checked": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "failed": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "'<source>:<reason>', e.g. goplus:code_4029, goplus:empty_result, dexscreener:no_pairs."
+                            },
+                            "market_data_found": {
+                              "type": "boolean"
+                            },
+                            "latency_ms": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Service health check ($0)",
+        "description": "When to call this endpoint: Verify service availability and payment configuration.",
+        "responses": {
+          "200": {
+            "description": "Health status JSON"
+          }
+        }
+      }
+    }
+  }
+}
